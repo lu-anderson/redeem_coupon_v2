@@ -60,7 +60,7 @@ const HomePage: React.FC = () => {
           <h1 className="text-[40px] leading-none font-extrabold tracking-[-.4px] text-ink">Affetto</h1>
           <p className="text-lg font-extrabold text-primary">Cupons do Amor para casais</p>
           <p className="max-w-xl text-[15px] leading-6 text-ink-soft">
-            O Affetto é um aplicativo para iPhone que ajuda casais a criar, compartilhar e resgatar cupons de carinho e afeto. Surpreenda quem você ama com pequenos gestos que viram momentos especiais.
+            O Affetto é um aplicativo para iPhone e Android que ajuda casais a criar, compartilhar e resgatar cupons de carinho e afeto. Surpreenda quem você ama com pequenos gestos que viram momentos especiais.
           </p>
           <p lang="en" className="max-w-xl text-sm leading-5 text-ink-soft">
             Affetto is a mobile app for couples to create, share and redeem love coupons.
