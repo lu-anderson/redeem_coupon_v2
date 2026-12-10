@@ -38,7 +38,7 @@ describe('HomePage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Affetto' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'O Affetto é um aplicativo para iPhone que ajuda casais a criar, compartilhar e resgatar cupons de carinho e afeto. Surpreenda quem você ama com pequenos gestos que viram momentos especiais.',
+        'O Affetto é um aplicativo para iPhone e Android que ajuda casais a criar, compartilhar e resgatar cupons de carinho e afeto. Surpreenda quem você ama com pequenos gestos que viram momentos especiais.',
       ),
     ).toBeInTheDocument();
 
