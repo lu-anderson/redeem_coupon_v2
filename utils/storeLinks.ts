@@ -96,3 +96,16 @@ export function homePlayStoreUrl(): string {
   url.searchParams.set('referrer', HOME_PLAY_REFERRER);
   return url.toString();
 }
+
+/** Google Play install referrer for the redeem success store button. */
+export const REDEEM_PLAY_REFERRER = 'utm_source=affetto_web&utm_medium=web_redeem';
+
+/**
+ * Google Play link for the redeem success screen:
+ * https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_redeem
+ */
+export function redeemPlayStoreUrl(): string {
+  const url = new URL(PLAY_STORE_URL);
+  url.searchParams.set('referrer', REDEEM_PLAY_REFERRER);
+  return url.toString();
+}

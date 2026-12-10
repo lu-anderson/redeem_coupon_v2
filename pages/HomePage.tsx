@@ -47,7 +47,6 @@ const HomePage: React.FC = () => {
     void trackStoreCtaClick({ placement: 'home', platform: devicePlatform() });
   };
 
-  // Proposal: replaces the "Android em breve" notice with a Google Play button.
   const openPlayStore = () => {
     window.open(homePlayStoreUrl(), '_blank', 'noopener');
     void trackStoreCtaClick({ placement: 'home', platform: devicePlatform() });
