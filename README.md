@@ -59,3 +59,31 @@ Production Hosting is the `affetto-5c970` project. Someone with owner access has
 ```bash
 yarn test
 ```
+
+## Meta ads landing page (`/baixar`)
+
+`/baixar` is the landing page for Meta (Crush) ads. It shows the Affetto branding, a short pt-BR pitch and two store buttons that are always visible:
+
+- App Store: `https://apps.apple.com/app/apple-store/id6756904115?pt=128372888&ct=crush_meta&mt=8`
+- Google Play: `https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Dfacebook%26utm_medium%3Dcrush`
+
+The page detects the device and highlights the matching store button (App Store on iPhone/iPad, Google Play on Android, both on desktop). It never redirects automatically. When a button is clicked, the page sends the tracking events and then navigates to the store in the same tab after 300 ms, so the pixel request goes out first. Clicks that open a new tab (Ctrl, Cmd, Shift or middle click) use the normal link behavior.
+
+### Meta Pixel
+
+The pixel ID comes from the optional `VITE_META_PIXEL_ID` env var. When it is missing or not numeric, no Meta script is loaded.
+
+To enable it, add this line to the gitignored `.env.production` (and rebuild):
+
+```bash
+VITE_META_PIXEL_ID=<pixel id>
+```
+
+What the page sends:
+
+- **PageView**: sent once when `/baixar` loads. The JS pixel is loaded only by this page, so the other routes (`/`, `/redeem/:id`, legal pages) do not load Meta scripts.
+- **Store click**: sends the standard `Lead` event with `{ platform: 'ios' | 'android', content_name: 'store_click' }` and the custom `StoreClick` event with `{ platform }`.
+- **GA4**: the same click also sends the existing `store_cta_click` event with `placement: 'ads_landing'`.
+- **noscript fallback**: a Vite plugin replaces the `<!-- meta-pixel-noscript -->` marker in `index.html` with the Meta noscript image at build time. Firebase Hosting serves the same `index.html` for every route, so this fallback (a 1x1 image, loaded only when JavaScript is off) is present on all routes.
+
+Firebase Hosting already rewrites `**` to `/index.html` (`firebase.json`), so `/baixar` works as an SPA route without config changes.

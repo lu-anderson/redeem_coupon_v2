@@ -4,7 +4,7 @@ import { getFirebaseApp } from './firebase';
 
 export type AnalyticsParams = Record<string, string | boolean>;
 
-export type StoreCtaPlacement = 'home' | 'redeem_success';
+export type StoreCtaPlacement = 'home' | 'redeem_success' | 'ads_landing';
 export type StoreCtaPlatform = 'ios' | 'android' | 'desktop';
 
 let analyticsPromise: Promise<Analytics | null> | null = null;

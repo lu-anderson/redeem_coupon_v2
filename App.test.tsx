@@ -42,6 +42,14 @@ describe('App routes', () => {
     expect(screen.getByRole('heading', { name: 'Resgatar Cupom' })).toBeInTheDocument();
   });
 
+  it('renders the ads landing page at /baixar', () => {
+    renderAt('/baixar');
+    expect(screen.getByRole('heading', { level: 1, name: 'Affetto' })).toBeInTheDocument();
+    expect(document.querySelector('a[data-store="ios"]')).not.toBeNull();
+    expect(document.querySelector('a[data-store="android"]')).not.toBeNull();
+    expect(window.location.pathname).toBe('/baixar');
+  });
+
   it('redirects an unknown path to /', async () => {
     renderAt('/not-a-page');
     expect(await screen.findByRole('heading', { level: 1, name: 'Affetto' })).toBeInTheDocument();
