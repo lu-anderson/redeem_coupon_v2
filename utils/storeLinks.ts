@@ -83,3 +83,16 @@ export function adsLandingPlayStoreUrl(): string {
   url.searchParams.set('referrer', ADS_LANDING_PLAY_REFERRER);
   return url.toString();
 }
+
+/** Google Play install referrer for the home page store button. */
+export const HOME_PLAY_REFERRER = 'utm_source=affetto_web&utm_medium=web_home';
+
+/**
+ * Google Play link for the home page:
+ * https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_home
+ */
+export function homePlayStoreUrl(): string {
+  const url = new URL(PLAY_STORE_URL);
+  url.searchParams.set('referrer', HOME_PLAY_REFERRER);
+  return url.toString();
+}
