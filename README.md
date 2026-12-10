@@ -82,7 +82,7 @@ VITE_META_PIXEL_ID=<pixel id>
 What the page sends:
 
 - **PageView**: sent once when `/baixar` loads. The JS pixel is loaded only by this page, so the other routes (`/`, `/redeem/:id`, legal pages) do not load Meta scripts.
-- **Store click**: sends the standard `Lead` event with `{ platform: 'ios' | 'android', content_name: 'store_click' }` and the custom `StoreClick` event with `{ platform }`.
+- **Store click**: sends the standard `Lead` event with `{ platform: 'ios' | 'android', content_name: 'store_click' }` the custom `StoreClick` event with `{ platform }`, and the standard `CompleteRegistration` event with `{ content_name: platform }`.
 - **GA4**: the same click also sends the existing `store_cta_click` event with `placement: 'ads_landing'`.
 - **noscript fallback**: a Vite plugin replaces the `<!-- meta-pixel-noscript -->` marker in `index.html` with the Meta noscript image at build time. Firebase Hosting serves the same `index.html` for every route, so this fallback (a 1x1 image, loaded only when JavaScript is off) is present on all routes.
 

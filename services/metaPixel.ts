@@ -87,14 +87,16 @@ export function trackMetaPageView(): void {
 }
 
 /**
- * Sends the standard `Lead` event and the custom `StoreClick` event for a store
- * button click. Returns true when the events were queued to the pixel.
+ * Sends three events for a /baixar store button click: the standard `Lead` event,
+ * the custom `StoreClick` event, and the standard `CompleteRegistration` event
+ * with `{ content_name: platform }`. Returns true when the events were queued to the pixel.
  */
 export function trackMetaStoreClick(platform: MetaStorePlatform): boolean {
   try {
     if (!initMetaPixel()) return false;
     window.fbq?.('track', 'Lead', { platform, content_name: 'store_click' });
     window.fbq?.('trackCustom', 'StoreClick', { platform });
+    window.fbq?.('track', 'CompleteRegistration', { content_name: platform });
     return true;
   } catch {
     return false;
