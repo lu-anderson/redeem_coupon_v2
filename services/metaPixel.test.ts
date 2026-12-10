@@ -60,6 +60,7 @@ describe('metaPixel', () => {
       ['init', '1234567890'],
       ['track', 'Lead', { platform: 'android', content_name: 'store_click' }],
       ['trackCustom', 'StoreClick', { platform: 'android' }],
+      ['track', 'CompleteRegistration', { content_name: 'android' }],
     ]);
   });
 
@@ -73,5 +74,15 @@ describe('metaPixel', () => {
       ['init', '1234567890'],
       ['track', 'PageView'],
     ]);
+  });
+
+  it('sends CompleteRegistration with content_name ios on an iOS store click', () => {
+    vi.stubEnv('VITE_META_PIXEL_ID', '1234567890');
+    const fbq = vi.fn();
+    window.fbq = fbq as unknown as Window['fbq'];
+
+    expect(trackMetaStoreClick('ios')).toBe(true);
+
+    expect(fbq).toHaveBeenCalledWith('track', 'CompleteRegistration', { content_name: 'ios' });
   });
 });
