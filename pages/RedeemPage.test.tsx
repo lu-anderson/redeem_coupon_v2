@@ -294,29 +294,37 @@ describe('RedeemPage', () => {
     });
   });
 
-  it('shows an Android coming-soon notice and does not open a store', async () => {
+  it('opens the redeem Google Play link and logs the click on Android', async () => {
     mockNavigator(ANDROID_UA);
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
     await redeemPremiumCoupon();
 
-    expect(screen.getByText('Android em breve')).toBeInTheDocument();
-    expect(screen.getByText('Em breve também para Android')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /baixar/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    expect(document.body.innerHTML).not.toContain('play.google.com');
-    expect(document.body.innerHTML).not.toContain('apps.apple.com');
-    expect(openSpy).not.toHaveBeenCalled();
-    expect(analyticsMocks.trackStoreCtaClick).not.toHaveBeenCalled();
+    expect(screen.queryByText(/em breve/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Baixar na App Store' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar no Google Play' }));
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_redeem',
+      '_blank',
+      'noopener',
+    );
+    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
+      placement: 'redeem_success',
+      platform: 'android',
+    });
   });
 
-  it('opens the desktop App Store campaign and notes that Android is coming', async () => {
+  it('shows both store buttons on desktop and opens the redeem Google Play link', async () => {
     mockNavigator(DESKTOP_UA);
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
     await redeemPremiumCoupon();
 
-    expect(screen.getByText('Android em breve')).toBeInTheDocument();
+    expect(screen.queryByText(/em breve/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Baixar no Google Play' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Baixar na App Store' }));
 
     expect(openSpy).toHaveBeenCalledTimes(1);
@@ -326,6 +334,19 @@ describe('RedeemPage', () => {
     expect(url).toContain('https://apps.apple.com/app/apple-store/id6756904115');
     expect(url).not.toContain('play.google.com');
     expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
+      placement: 'redeem_success',
+      platform: 'desktop',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar no Google Play' }));
+
+    expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(openSpy).toHaveBeenLastCalledWith(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_redeem',
+      '_blank',
+      'noopener',
+    );
+    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenLastCalledWith({
       placement: 'redeem_success',
       platform: 'desktop',
     });

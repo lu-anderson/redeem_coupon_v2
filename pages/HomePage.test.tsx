@@ -59,7 +59,7 @@ describe('HomePage', () => {
 
     renderHome();
 
-    expect(screen.getByText('Disponível para iPhone • Android em breve')).toBeInTheDocument();
+    expect(screen.getByText('Disponível para iPhone e Android')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Baixar na App Store' }));
 
@@ -69,6 +69,28 @@ describe('HomePage', () => {
     expect(url).toContain('https://apps.apple.com/app/apple-store/id6756904115');
     expect(new URL(url).search).toBe('?pt=128372888&ct=web_home&mt=8');
     expect(url).not.toContain('play.google.com');
+    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
+      placement: 'home',
+      platform: 'android',
+    });
+  });
+
+  it('opens the home Google Play link and logs the click', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(ANDROID_UA);
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+
+    renderHome();
+
+    expect(screen.queryByText(/Android em breve/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar no Google Play' }));
+
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_home',
+      '_blank',
+      'noopener',
+    );
     expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
       placement: 'home',
       platform: 'android',

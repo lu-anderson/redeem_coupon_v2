@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_MEASUREMENT_ID?: string
   /** Optional App Store Connect provider / campaign token (pt). */
   readonly VITE_APPLE_PROVIDER_TOKEN?: string
+  /** Optional Meta Pixel ID for the /baixar ads landing page. The pixel stays off when empty. */
+  readonly VITE_META_PIXEL_ID?: string
 }
 
 interface ImportMeta {

@@ -10,7 +10,7 @@ import BrandHeader from '../components/BrandHeader';
 import CouponArt, { artKeyFor } from '../components/CouponArt';
 import RarityTag from '../components/RarityTag';
 import { ObservationsBox } from '../components/CouponCard';
-import { appStoreCampaignUrl, detectStorePlatform, type StorePlatform } from '../utils/storeLinks';
+import { appStoreCampaignUrl, detectStorePlatform, redeemPlayStoreUrl, type StorePlatform } from '../utils/storeLinks';
 import { isPremiumCoupon } from '../utils/couponPremium';
 import { COUPON_FETCH_TIMEOUT_MS, withTimeout } from '../utils/withTimeout';
 import { resolveCouponTexts, resolveCouponVisuals } from '../utils/couponDisplay';
@@ -288,37 +288,37 @@ const RedeemPage: React.FC = () => {
 const PRIMARY_BUTTON =
   'w-full h-[54px] rounded-2xl bg-primary text-primary-on font-bold text-base shadow-button flex items-center justify-center gap-2.5 transition-all hover:bg-primary-pressed active:scale-[.98] active:bg-primary-pressed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30';
 
-function openRedeemStore(platform: 'ios' | 'desktop') {
+function openRedeemStore(platform: StorePlatform) {
   window.open(appStoreCampaignUrl('web_redeem'), '_blank', 'noopener');
   void trackStoreCtaClick({ placement: 'redeem_success', platform });
 }
 
-/** Post-redeem store CTA. Android has no store link until the Play listing exists. */
+function openRedeemPlayStore(platform: StorePlatform) {
+  window.open(redeemPlayStoreUrl(), '_blank', 'noopener');
+  void trackStoreCtaClick({ placement: 'redeem_success', platform });
+}
+
+/**
+ * Post-redeem store CTA. Android users see the Google Play button. iOS users see
+ * the App Store button. Desktop users see both store buttons.
+ */
 const SuccessStoreCta: React.FC<{ platform: StorePlatform }> = ({ platform }) => (
   <div className="w-full bg-white border border-line rounded-[20px] p-4 flex flex-col gap-3">
     <p className="text-sm font-semibold text-ink">
       Gostou da surpresa?<br />
       Crie também momentos inesquecíveis para quem você ama!
     </p>
-    {platform === 'android' ? (
-      <div className="rounded-2xl bg-lilac px-4 py-3">
-        <p className="text-sm font-extrabold text-primary">Android em breve</p>
-        <p className="mt-1 text-xs leading-5 text-ink-soft">Em breve também para Android</p>
-      </div>
-    ) : (
-      <>
-        <button
-          type="button"
-          onClick={() => {
-            if (platform === 'ios' || platform === 'desktop') openRedeemStore(platform);
-          }}
-          className={PRIMARY_BUTTON}
-        >
-          <Download className="w-5 h-5" aria-hidden="true" />
-          {platform === 'ios' ? 'Baixar o App' : 'Baixar na App Store'}
-        </button>
-        {platform === 'desktop' && <p className="text-xs text-ink-soft">Android em breve</p>}
-      </>
+    {platform !== 'android' && (
+      <button type="button" onClick={() => openRedeemStore(platform)} className={PRIMARY_BUTTON}>
+        <Download className="w-5 h-5" aria-hidden="true" />
+        {platform === 'ios' ? 'Baixar o App' : 'Baixar na App Store'}
+      </button>
+    )}
+    {platform !== 'ios' && (
+      <button type="button" onClick={() => openRedeemPlayStore(platform)} className={PRIMARY_BUTTON}>
+        <Download className="w-5 h-5" aria-hidden="true" />
+        Baixar no Google Play
+      </button>
     )}
   </div>
 );

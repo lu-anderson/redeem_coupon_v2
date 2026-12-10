@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Download, Gift, Heart, Share2, Ticket } from 'lucide-react';
 import BrandHeader from '../components/BrandHeader';
 import { trackStoreCtaClick } from '../services/analytics';
-import { appStoreCampaignUrl, detectStorePlatform } from '../utils/storeLinks';
+import { appStoreCampaignUrl, detectStorePlatform, homePlayStoreUrl } from '../utils/storeLinks';
 
 export const HOME_TITLE = 'Affetto - Cupons do Amor para casais';
 
@@ -37,11 +37,19 @@ const HomePage: React.FC = () => {
     };
   }, []);
 
-  const openStore = () => {
+  const devicePlatform = () => {
     const touchPoints = typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
-    const platform = detectStorePlatform(navigator.userAgent, touchPoints);
+    return detectStorePlatform(navigator.userAgent, touchPoints);
+  };
+
+  const openStore = () => {
     window.open(appStoreCampaignUrl('web_home'), '_blank', 'noopener');
-    void trackStoreCtaClick({ placement: 'home', platform });
+    void trackStoreCtaClick({ placement: 'home', platform: devicePlatform() });
+  };
+
+  const openPlayStore = () => {
+    window.open(homePlayStoreUrl(), '_blank', 'noopener');
+    void trackStoreCtaClick({ placement: 'home', platform: devicePlatform() });
   };
 
   return (
@@ -61,7 +69,11 @@ const HomePage: React.FC = () => {
             <Download className="w-5 h-5" aria-hidden="true" />
             Baixar na App Store
           </button>
-          <p className="text-xs text-ink-soft">Disponível para iPhone • Android em breve</p>
+          <button type="button" onClick={openPlayStore} className={PRIMARY_BUTTON}>
+            <Download className="w-5 h-5" aria-hidden="true" />
+            Baixar no Google Play
+          </button>
+          <p className="text-xs text-ink-soft">Disponível para iPhone e Android</p>
         </section>
 
         <section className="flex flex-col gap-4">
