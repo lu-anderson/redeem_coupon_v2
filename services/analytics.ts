@@ -7,6 +7,10 @@ export type AnalyticsParams = Record<string, string | boolean>;
 export type StoreCtaPlacement = 'home' | 'redeem_success' | 'ads_landing';
 export type StoreCtaPlatform = 'ios' | 'android' | 'desktop';
 
+export type CouponOpenedViewer = 'recipient';
+/** Inactive coupons are reported as `used_up` by the redeem page. */
+export type CouponOpenedStatus = 'active' | 'expired' | 'used_up';
+
 let analyticsPromise: Promise<Analytics | null> | null = null;
 
 /**
@@ -55,6 +59,24 @@ export function trackCouponRedeemed(params: { category: string; is_premium: bool
   return logAnalyticsEvent('coupon_redeemed', {
     category: params.category,
     is_premium: params.is_premium,
+  });
+}
+
+/**
+ * Coupon opened on the redeem page. Category name, premium flag, and coarse
+ * status only. Do not pass names, notes, ids, or the redeem link.
+ */
+export function trackCouponOpened(params: {
+  viewer: CouponOpenedViewer;
+  category: string;
+  is_premium: boolean;
+  status: CouponOpenedStatus;
+}): Promise<void> {
+  return logAnalyticsEvent('coupon_opened', {
+    viewer: params.viewer,
+    category: params.category,
+    is_premium: params.is_premium,
+    status: params.status,
   });
 }
 

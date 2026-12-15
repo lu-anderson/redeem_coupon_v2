@@ -86,4 +86,6 @@ What the page sends:
 - **GA4**: the same click also sends the existing `store_cta_click` event with `placement: 'ads_landing'`.
 - **noscript fallback**: a Vite plugin replaces the `<!-- meta-pixel-noscript -->` marker in `index.html` with the Meta noscript image at build time. Firebase Hosting serves the same `index.html` for every route, so this fallback (a 1x1 image, loaded only when JavaScript is off) is present on all routes.
 
+`/redeem/:id` sends one GA4 `coupon_opened` event per coupon id after a successful load: `viewer: 'recipient'`, the category name, `is_premium`, and `status`. `expired` means the expiration date is already past (this also covers a coupon that is inactive or out of uses). `used_up` means it is inactive or has no uses left; the page has no separate inactive status. `active` means it can be redeemed. An invalid link, a missing coupon, or a load error or timeout does not send the event. Names, notes, ids, and the redeem link are not included.
+
 Firebase Hosting already rewrites `**` to `/index.html` (`firebase.json`), so `/baixar` works as an SPA route without config changes.
