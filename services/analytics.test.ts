@@ -117,4 +117,57 @@ describe('analytics', () => {
       trackCouponRedeemed({ category: 'Românticos & Afetivos', is_premium: false }),
     ).resolves.toBeUndefined();
   });
+
+  it('logs coupon_opened with viewer, category, premium, and status', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
+    const { trackCouponOpened } = await loadAnalytics();
+
+    await trackCouponOpened({
+      viewer: 'recipient',
+      category: 'Picante +18 (Premium)',
+      is_premium: true,
+      status: 'expired',
+    });
+
+    expect(analyticsSdk.logEvent).toHaveBeenCalledTimes(1);
+    expect(analyticsSdk.logEvent).toHaveBeenCalledWith({ name: 'analytics' }, 'coupon_opened', {
+      viewer: 'recipient',
+      category: 'Picante +18 (Premium)',
+      is_premium: true,
+      status: 'expired',
+    });
+  });
+
+  it('does not log coupon_opened when the measurement id is missing', async () => {
+    const { trackCouponOpened } = await loadAnalytics();
+
+    await expect(
+      trackCouponOpened({
+        viewer: 'recipient',
+        category: 'Românticos & Afetivos',
+        is_premium: false,
+        status: 'used_up',
+      }),
+    ).resolves.toBeUndefined();
+    expect(analyticsSdk.isSupported).not.toHaveBeenCalled();
+    expect(analyticsSdk.getAnalytics).not.toHaveBeenCalled();
+    expect(analyticsSdk.logEvent).not.toHaveBeenCalled();
+  });
+
+  it('does not reject when coupon_opened logging fails', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
+    analyticsSdk.logEvent.mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { trackCouponOpened } = await loadAnalytics();
+
+    await expect(
+      trackCouponOpened({
+        viewer: 'recipient',
+        category: 'Românticos & Afetivos',
+        is_premium: false,
+        status: 'active',
+      }),
+    ).resolves.toBeUndefined();
+  });
 });

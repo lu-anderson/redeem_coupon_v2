@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getCoupon, redeemCoupon } from '../services/couponService';
 import { assertFirebaseConfigured } from '../services/firebase';
@@ -14,10 +14,45 @@ import { appStoreCampaignUrl, detectStorePlatform, redeemPlayStoreUrl, type Stor
 import { isPremiumCoupon } from '../utils/couponPremium';
 import { COUPON_FETCH_TIMEOUT_MS, withTimeout } from '../utils/withTimeout';
 import { resolveCouponTexts, resolveCouponVisuals } from '../utils/couponDisplay';
-import { trackCouponRedeemed, trackStoreCtaClick } from '../services/analytics';
+import { trackCouponOpened, trackCouponRedeemed, trackStoreCtaClick, type CouponOpenedStatus } from '../services/analytics';
 
 function isFirebaseConfigError(error: unknown): boolean {
   return error instanceof Error && error.name === 'FirebaseConfigError';
+}
+
+/**
+ * True when the expiration instant is strictly before `now`.
+ * Same rule as `redeemCoupon`: a missing or unparseable date is not expired.
+ */
+function isPastExpiration(expirationDate: unknown, now: Date): boolean {
+  if (!expirationDate) return false;
+
+  const candidate = expirationDate as { toDate?: unknown };
+  const raw =
+    typeof candidate.toDate === 'function'
+      ? candidate.toDate.call(expirationDate)
+      : new Date(expirationDate as string | number | Date);
+
+  return raw instanceof Date && !Number.isNaN(raw.getTime()) && raw.getTime() < now.getTime();
+}
+
+/**
+ * Coarse status for `coupon_opened`.
+ *
+ * The redeem page only splits "can redeem" (`isActive === true` and quantity > 0)
+ * from a single unavailable state. This event is finer:
+ * - `expired` when the expiration date is already past. This wins when the coupon
+ *   is also inactive or out of uses.
+ * - `used_up` otherwise, when it is inactive or has no uses left. Inactive is not
+ *   its own analytics value; the page shows the same unavailable state as a
+ *   depleted coupon, so it maps to `used_up`.
+ * - `active` when it can be redeemed and it is not expired.
+ */
+function couponOpenedStatus(coupon: Coupon, now = new Date()): CouponOpenedStatus {
+  if (isPastExpiration(coupon.expirationDate, now)) return 'expired';
+
+  const canRedeem = coupon.isActive === true && typeof coupon.quantity === 'number' && coupon.quantity > 0;
+  return canRedeem ? 'active' : 'used_up';
 }
 
 const RedeemPage: React.FC = () => {
@@ -30,6 +65,7 @@ const RedeemPage: React.FC = () => {
   const [userName, setUserName] = useState('');
   const [success, setSuccess] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const openedCouponIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
@@ -59,6 +95,16 @@ const RedeemPage: React.FC = () => {
 
         if (data) {
           setCoupon(data);
+          if (!openedCouponIds.current.has(data.id)) {
+            openedCouponIds.current.add(data.id);
+            // Category name and premium flag only, same source as coupon_redeemed.
+            void trackCouponOpened({
+              viewer: 'recipient',
+              category: data.category,
+              is_premium: isPremiumCoupon(data),
+              status: couponOpenedStatus(data),
+            });
+          }
         } else {
           setCoupon(null);
           setError('Cupom não encontrado ou inválido.');
