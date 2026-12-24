@@ -83,9 +83,14 @@ export function trackCouponOpened(params: {
 export function trackStoreCtaClick(params: {
   placement: StoreCtaPlacement;
   platform: StoreCtaPlatform;
+  utm_source?: string;
+  utm_campaign?: string;
 }): Promise<void> {
-  return logAnalyticsEvent('store_cta_click', {
+  const eventParams: AnalyticsParams = {
     placement: params.placement,
     platform: params.platform,
-  });
+  };
+  if (params.utm_source !== undefined) eventParams.utm_source = params.utm_source;
+  if (params.utm_campaign !== undefined) eventParams.utm_campaign = params.utm_campaign;
+  return logAnalyticsEvent('store_cta_click', eventParams);
 }

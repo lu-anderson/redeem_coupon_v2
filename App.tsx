@@ -33,7 +33,7 @@ const App: React.FC = () => {
         <Route path="/redeem/:id" element={<RedeemPage />} />
         {/* Older shared links used this spelling. Keep it working. */}
         <Route path="/reedem/:id" element={<RedeemPage />} />
-        {/* Meta ads landing page (store buttons + Meta Pixel). */}
+        {/* Store download landing page (store buttons + Meta Pixel). */}
         <Route path="/baixar" element={<DownloadPage />} />
         <Route path="/" element={<HomePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

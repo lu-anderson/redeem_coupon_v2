@@ -106,6 +106,32 @@ describe('analytics', () => {
     expect(analyticsSdk.logEvent.mock.calls[1][2]).not.toHaveProperty('userName');
   });
 
+  it('includes optional utm_source and utm_campaign on store clicks and omits them when undefined', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
+    const { trackStoreCtaClick } = await loadAnalytics();
+
+    await trackStoreCtaClick({
+      placement: 'ads_landing',
+      platform: 'android',
+      utm_source: 'tiktok',
+      utm_campaign: 'winter',
+    });
+    await trackStoreCtaClick({ placement: 'home', platform: 'ios' });
+
+    expect(analyticsSdk.logEvent).toHaveBeenNthCalledWith(1, { name: 'analytics' }, 'store_cta_click', {
+      placement: 'ads_landing',
+      platform: 'android',
+      utm_source: 'tiktok',
+      utm_campaign: 'winter',
+    });
+    expect(analyticsSdk.logEvent).toHaveBeenNthCalledWith(2, { name: 'analytics' }, 'store_cta_click', {
+      placement: 'home',
+      platform: 'ios',
+    });
+    expect(analyticsSdk.logEvent.mock.calls[1][2]).not.toHaveProperty('utm_source');
+    expect(analyticsSdk.logEvent.mock.calls[1][2]).not.toHaveProperty('utm_campaign');
+  });
+
   it('does not throw when logEvent fails', async () => {
     vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
     analyticsSdk.logEvent.mockImplementation(() => {
