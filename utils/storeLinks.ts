@@ -59,28 +59,97 @@ export function appStoreCampaignUrl(campaignToken: string, providerToken?: strin
   return url.toString();
 }
 
-/** App Store Connect campaign token (`ct`) for the Meta ads landing page. */
-export const ADS_LANDING_APPLE_CAMPAIGN = 'crush_meta';
+/** UTM keys forwarded from the `/baixar` query string, in Play referrer order. */
+export const ADS_LANDING_UTM_KEYS = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+] as const;
 
-/** Google Play install referrer for the Meta ads landing page. */
-export const ADS_LANDING_PLAY_REFERRER = 'utm_source=facebook&utm_medium=crush';
+export type AdsLandingUtmKey = (typeof ADS_LANDING_UTM_KEYS)[number];
 
-/**
- * App Store link for the Meta ads landing page:
- * https://apps.apple.com/app/apple-store/id6756904115?pt=128372888&ct=crush_meta&mt=8
- */
-export function adsLandingAppStoreUrl(): string {
-  return appStoreCampaignUrl(ADS_LANDING_APPLE_CAMPAIGN);
+/** Resolved `/baixar` attribution. Missing keys are omitted when any UTM was present. */
+export type AdsLandingAttribution = Partial<Record<AdsLandingUtmKey, string>>;
+
+/** Neutral Play/App Store attribution when `/baixar` is opened with no UTM params. */
+export const DEFAULT_ADS_LANDING_ATTRIBUTION: Readonly<AdsLandingAttribution> = {
+  utm_source: 'affetto_web',
+  utm_medium: 'landing',
+  utm_campaign: 'baixar',
+};
+
+const ADS_LANDING_UTM_MAX_LENGTH = 100;
+const APPLE_CAMPAIGN_TOKEN_MAX_LENGTH = 40;
+const APPLE_CAMPAIGN_TOKEN_FALLBACK = 'baixar';
+
+function sanitizeUtmValue(value: string): string | undefined {
+  const text = value.trim();
+  if (text.length === 0) return undefined;
+  return text.slice(0, ADS_LANDING_UTM_MAX_LENGTH);
 }
 
 /**
- * Google Play link for the Meta ads landing page. URLSearchParams encodes the
- * referrer value, so `&` and `=` inside it become `%26` and `%3D`:
- * https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Dfacebook%26utm_medium%3Dcrush
+ * Reads utm_source, utm_medium, utm_campaign, utm_content, and utm_term from a
+ * query string. Values are trimmed, empty values are ignored, and unrelated
+ * params such as fbclid or ttclid are dropped. When none of the UTM keys is
+ * present, returns the neutral `/baixar` defaults. When at least one is
+ * present, forwards only the keys that were present.
  */
-export function adsLandingPlayStoreUrl(): string {
+export function resolveAdsLandingAttribution(search: string): AdsLandingAttribution {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const resolved: AdsLandingAttribution = {};
+
+  for (const key of ADS_LANDING_UTM_KEYS) {
+    const raw = params.get(key);
+    if (raw == null) continue;
+    const sanitized = sanitizeUtmValue(raw);
+    if (sanitized) resolved[key] = sanitized;
+  }
+
+  if (Object.keys(resolved).length === 0) {
+    return { ...DEFAULT_ADS_LANDING_ATTRIBUTION };
+  }
+
+  return resolved;
+}
+
+/**
+ * App Store campaign token (`ct`) for `/baixar`: utm_campaign, else utm_source,
+ * else `baixar`. Characters outside `[A-Za-z0-9._-]` become `_`, then the
+ * token is capped at 40 characters.
+ */
+export function adsLandingAppleCampaignToken(attribution: AdsLandingAttribution): string {
+  const raw = attribution.utm_campaign ?? attribution.utm_source ?? APPLE_CAMPAIGN_TOKEN_FALLBACK;
+  const sanitized = raw.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, APPLE_CAMPAIGN_TOKEN_MAX_LENGTH);
+  return sanitized.length > 0 ? sanitized : APPLE_CAMPAIGN_TOKEN_FALLBACK;
+}
+
+function adsLandingPlayReferrer(attribution: AdsLandingAttribution): string {
+  return ADS_LANDING_UTM_KEYS.flatMap((key) => {
+    const value = attribution[key];
+    if (value === undefined) return [];
+    return [`${encodeURIComponent(key)}=${encodeURIComponent(value)}`];
+  }).join('&');
+}
+
+/**
+ * App Store link for the `/baixar` landing page. `pt` and `mt=8` stay the same
+ * as other campaign links. `ct` comes from the resolved query attribution.
+ */
+export function adsLandingAppStoreUrl(search: string): string {
+  return appStoreCampaignUrl(adsLandingAppleCampaignToken(resolveAdsLandingAttribution(search)));
+}
+
+/**
+ * Google Play link for the `/baixar` landing page. Each UTM key and value is
+ * encoded with encodeURIComponent, then URLSearchParams encodes the whole
+ * referrer again, so `&` and `=` become `%26` and `%3D`.
+ */
+export function adsLandingPlayStoreUrl(search: string): string {
   const url = new URL(PLAY_STORE_URL);
-  url.searchParams.set('referrer', ADS_LANDING_PLAY_REFERRER);
+  url.searchParams.set('referrer', adsLandingPlayReferrer(resolveAdsLandingAttribution(search)));
   return url.toString();
 }
 

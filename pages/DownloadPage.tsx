@@ -4,7 +4,13 @@ import { Check } from 'lucide-react';
 import BrandHeader from '../components/BrandHeader';
 import { trackStoreCtaClick } from '../services/analytics';
 import { trackMetaPageView, trackMetaStoreClick } from '../services/metaPixel';
-import { adsLandingAppStoreUrl, adsLandingPlayStoreUrl, detectStorePlatform, type StorePlatform } from '../utils/storeLinks';
+import {
+  adsLandingAppStoreUrl,
+  adsLandingPlayStoreUrl,
+  detectStorePlatform,
+  resolveAdsLandingAttribution,
+  type StorePlatform,
+} from '../utils/storeLinks';
 
 export const DOWNLOAD_TITLE = 'Baixe o Affetto - Cupons do Amor';
 
@@ -47,8 +53,18 @@ function readDevicePlatform(): StorePlatform {
   return detectStorePlatform(navigator.userAgent, touchPoints);
 }
 
+/** The SPA route keeps the query string on `window.location.search`. */
+function readLandingSearch(): string {
+  if (typeof window === 'undefined') return '';
+  return window.location.search;
+}
+
 const DownloadPage: React.FC = () => {
   const [device] = useState<StorePlatform>(readDevicePlatform);
+  const [search] = useState(readLandingSearch);
+  const attribution = resolveAdsLandingAttribution(search);
+  const iosStoreUrl = adsLandingAppStoreUrl(search);
+  const androidStoreUrl = adsLandingPlayStoreUrl(search);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -59,8 +75,7 @@ const DownloadPage: React.FC = () => {
     };
   }, []);
 
-  const storeUrl = (platform: StoreButtonPlatform) =>
-    platform === 'ios' ? adsLandingAppStoreUrl() : adsLandingPlayStoreUrl();
+  const storeUrl = (platform: StoreButtonPlatform) => (platform === 'ios' ? iosStoreUrl : androidStoreUrl);
 
   const handleStoreClick = (event: React.MouseEvent<HTMLAnchorElement>, platform: StoreButtonPlatform) => {
     // Let the browser handle new-tab / new-window gestures (Ctrl, Cmd, Shift, middle click).
@@ -70,7 +85,12 @@ const DownloadPage: React.FC = () => {
     event.preventDefault();
 
     trackMetaStoreClick(platform);
-    void trackStoreCtaClick({ placement: 'ads_landing', platform });
+    void trackStoreCtaClick({
+      placement: 'ads_landing',
+      platform,
+      ...(attribution.utm_source !== undefined ? { utm_source: attribution.utm_source } : {}),
+      ...(attribution.utm_campaign !== undefined ? { utm_campaign: attribution.utm_campaign } : {}),
+    });
 
     const url = storeUrl(platform);
     window.setTimeout(() => {

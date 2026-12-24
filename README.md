@@ -62,10 +62,12 @@ yarn test
 
 ## Meta ads landing page (`/baixar`)
 
-`/baixar` is the landing page for Meta (Crush) ads. It shows the Affetto branding, a short pt-BR pitch and two store buttons that are always visible:
+`/baixar` is the store download landing page. It can be used for Meta ads and for any other campaign that sends people to this route. It shows the Affetto branding, a short pt-BR pitch and two store buttons that are always visible.
 
-- App Store: `https://apps.apple.com/app/apple-store/id6756904115?pt=128372888&ct=crush_meta&mt=8`
-- Google Play: `https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Dfacebook%26utm_medium%3Dcrush`
+The page reads `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, and `utm_term` from the incoming query string. Values are trimmed, empty values are ignored, and unrelated params such as `fbclid` or `ttclid` are dropped. When none of those UTM params is present, the store links use the neutral defaults `utm_source=affetto_web`, `utm_medium=landing`, and `utm_campaign=baixar`. When at least one UTM param is present, only the params that arrived are forwarded.
+
+- App Store: campaign links keep `pt` and `mt=8`. The `ct` token is the resolved `utm_campaign`, otherwise `utm_source`, otherwise `baixar`. Characters outside `[A-Za-z0-9._-]` become `_`, and the token is capped at 40 characters. With no query string the link is `https://apps.apple.com/app/apple-store/id6756904115?pt=128372888&ct=baixar&mt=8`.
+- Google Play: the install `referrer` is built from the resolved UTM params in the order `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`. Each key and value is encoded with `encodeURIComponent`, then the whole referrer is encoded again as a query param. With no query string the link is `https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dlanding%26utm_campaign%3Dbaixar`.
 
 The page detects the device and highlights the matching store button (App Store on iPhone/iPad, Google Play on Android, both on desktop). It never redirects automatically. When a button is clicked, the page sends the tracking events and then navigates to the store in the same tab after 300 ms, so the pixel request goes out first. Clicks that open a new tab (Ctrl, Cmd, Shift or middle click) use the normal link behavior.
 
@@ -83,7 +85,7 @@ What the page sends:
 
 - **PageView**: sent once when `/baixar` loads. The JS pixel is loaded only by this page, so the other routes (`/`, `/redeem/:id`, legal pages) do not load Meta scripts.
 - **Store click**: sends the standard `Lead` event with `{ platform: 'ios' | 'android', content_name: 'store_click' }` the custom `StoreClick` event with `{ platform }`, and the standard `CompleteRegistration` event with `{ content_name: platform }`.
-- **GA4**: the same click also sends the existing `store_cta_click` event with `placement: 'ads_landing'`.
+- **GA4**: the same click also sends the existing `store_cta_click` event with `placement: 'ads_landing'`. When the resolved attribution includes `utm_source` or `utm_campaign`, those values are sent as extra params on that event.
 - **noscript fallback**: a Vite plugin replaces the `<!-- meta-pixel-noscript -->` marker in `index.html` with the Meta noscript image at build time. Firebase Hosting serves the same `index.html` for every route, so this fallback (a 1x1 image, loaded only when JavaScript is off) is present on all routes.
 
 `/redeem/:id` sends one GA4 `coupon_opened` event per coupon id after a successful load: `viewer: 'recipient'`, the category name, `is_premium`, and `status`. `expired` means the expiration date is already past (this also covers a coupon that is inactive or out of uses). `used_up` means it is inactive or has no uses left; the page has no separate inactive status. `active` means it can be redeemed. An invalid link, a missing coupon, or a load error or timeout does not send the event. Names, notes, ids, and the redeem link are not included.

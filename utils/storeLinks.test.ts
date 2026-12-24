@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_STORE_URL,
   PLAY_STORE_URL,
+  adsLandingAppleCampaignToken,
+  adsLandingAppStoreUrl,
+  adsLandingPlayStoreUrl,
   appStoreCampaignUrl,
   appStoreUrlFor,
   detectStorePlatform,
+  resolveAdsLandingAttribution,
 } from './storeLinks';
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)';
@@ -90,5 +94,113 @@ describe('store links', () => {
     vi.stubEnv('VITE_APPLE_PROVIDER_TOKEN', '   ');
 
     expect(appStoreCampaignUrl('web_home').split('?')[1]).toBe('pt=128372888&ct=web_home&mt=8');
+  });
+});
+
+describe('ads landing attribution', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_APPLE_PROVIDER_TOKEN', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('uses neutral defaults when no UTM params are present', () => {
+    expect(resolveAdsLandingAttribution('')).toEqual({
+      utm_source: 'affetto_web',
+      utm_medium: 'landing',
+      utm_campaign: 'baixar',
+    });
+    expect(resolveAdsLandingAttribution('?fbclid=abc&ttclid=xyz')).toEqual({
+      utm_source: 'affetto_web',
+      utm_medium: 'landing',
+      utm_campaign: 'baixar',
+    });
+    expect(resolveAdsLandingAttribution('?utm_source=&utm_medium=%20')).toEqual({
+      utm_source: 'affetto_web',
+      utm_medium: 'landing',
+      utm_campaign: 'baixar',
+    });
+
+    expect(adsLandingAppStoreUrl('')).toBe(
+      'https://apps.apple.com/app/apple-store/id6756904115?pt=128372888&ct=baixar&mt=8',
+    );
+    expect(adsLandingPlayStoreUrl('?fbclid=abc')).toBe(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dlanding%26utm_campaign%3Dbaixar',
+    );
+    expect(adsLandingAppStoreUrl('')).not.toContain('crush_meta');
+    expect(adsLandingPlayStoreUrl('')).not.toContain('crush');
+  });
+
+  it('forwards full incoming UTMs and encodes special characters and spaces', () => {
+    const search =
+      '?utm_source=face book&utm_medium=cpc&utm_campaign=spring sale!&utm_content=ad 1&utm_term=love&fbclid=xyz';
+
+    expect(resolveAdsLandingAttribution(search)).toEqual({
+      utm_source: 'face book',
+      utm_medium: 'cpc',
+      utm_campaign: 'spring sale!',
+      utm_content: 'ad 1',
+      utm_term: 'love',
+    });
+
+    const playUrl = new URL(adsLandingPlayStoreUrl(search));
+    expect(playUrl.searchParams.get('referrer')).toBe(
+      'utm_source=face%20book&utm_medium=cpc&utm_campaign=spring%20sale!&utm_content=ad%201&utm_term=love',
+    );
+    expect(adsLandingPlayStoreUrl(search)).toBe(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Dface%2520book%26utm_medium%3Dcpc%26utm_campaign%3Dspring%2520sale%21%26utm_content%3Dad%25201%26utm_term%3Dlove',
+    );
+    expect(adsLandingAppStoreUrl(search)).toBe(
+      'https://apps.apple.com/app/apple-store/id6756904115?pt=128372888&ct=spring_sale_&mt=8',
+    );
+  });
+
+  it('forwards only the UTM params that are present', () => {
+    expect(resolveAdsLandingAttribution('?utm_source=tiktok&ttclid=abc')).toEqual({
+      utm_source: 'tiktok',
+    });
+    expect(resolveAdsLandingAttribution('?utm_medium=paid&utm_content=hero')).toEqual({
+      utm_medium: 'paid',
+      utm_content: 'hero',
+    });
+
+    expect(adsLandingPlayStoreUrl('?utm_source=tiktok&utm_campaign=winter')).toBe(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Dtiktok%26utm_campaign%3Dwinter',
+    );
+    expect(adsLandingPlayStoreUrl('?utm_medium=paid')).toBe(
+      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_medium%3Dpaid',
+    );
+  });
+
+  it('maps App Store ct from campaign, then source, then baixar', () => {
+    expect(
+      adsLandingAppleCampaignToken(
+        resolveAdsLandingAttribution('?utm_campaign=Summer.Promo&utm_source=instagram'),
+      ),
+    ).toBe('Summer.Promo');
+    expect(adsLandingAppleCampaignToken(resolveAdsLandingAttribution('?utm_source=instagram'))).toBe(
+      'instagram',
+    );
+    expect(adsLandingAppleCampaignToken(resolveAdsLandingAttribution('?utm_medium=cpc'))).toBe('baixar');
+    expect(adsLandingAppleCampaignToken(resolveAdsLandingAttribution(''))).toBe('baixar');
+
+    expect(adsLandingAppStoreUrl('?utm_campaign=Summer.Promo&utm_source=instagram').split('?')[1]).toBe(
+      'pt=128372888&ct=Summer.Promo&mt=8',
+    );
+    expect(adsLandingAppStoreUrl('?utm_source=instagram').split('?')[1]).toBe(
+      'pt=128372888&ct=instagram&mt=8',
+    );
+    expect(adsLandingAppStoreUrl('?utm_medium=cpc').split('?')[1]).toBe('pt=128372888&ct=baixar&mt=8');
+  });
+
+  it('sanitizes Apple campaign tokens and caps UTM length', () => {
+    const longCampaign = `camp_${'a'.repeat(120)}`;
+    const attribution = resolveAdsLandingAttribution(`?utm_campaign=${longCampaign}`);
+
+    expect(attribution.utm_campaign).toHaveLength(100);
+    expect(adsLandingAppleCampaignToken(attribution)).toHaveLength(40);
+    expect(adsLandingAppleCampaignToken({ utm_campaign: 'foo bar/baz' })).toBe('foo_bar_baz');
   });
 });
