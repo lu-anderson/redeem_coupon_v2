@@ -8,6 +8,10 @@ export interface CouponTemplate {
   imagem_sugerida?: string;
   premium: boolean;
   enabled: boolean;
+  /** Unmasked name shown on the redeem page for Picante (18+) and Grandes Momentos. */
+  premiumName?: string;
+  /** Unmasked description shown on the redeem page for Picante (18+) and Grandes Momentos. */
+  premiumDescription?: string;
 }
 
 export interface CategoryData {
@@ -33,7 +37,7 @@ export interface Coupon {
   icon?: string;
   color?: string;
   observations?: string;
-  /** Picante (18+) only: unmasked texts, when the coupon document carries them. */
+  /** Unmasked texts, when the coupon document carries them (Picante 18+ or Grandes Momentos). */
   premiumName?: string;
   premiumDescription?: string;
 }

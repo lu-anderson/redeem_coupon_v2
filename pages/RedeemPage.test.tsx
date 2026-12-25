@@ -232,6 +232,40 @@ describe('RedeemPage', () => {
     expect(screen.getByTestId('coupon-card-header').querySelector('[data-art="mask"]')).not.toBeNull();
   });
 
+  it('shows the premium name and description for a masked Grandes Momentos coupon', async () => {
+    firestoreMocks.getDoc.mockResolvedValue(
+      couponSnapshot({
+        ...premiumCouponData,
+        name: 'D** In***o Pl*****o por Mim',
+        category: 'Grandes Momentos (Premium)',
+      }),
+    );
+
+    renderRedeem('/redeem/coupon-1');
+
+    expect(await screen.findByRole('heading', { name: 'Dia Inteiro Planejado por Mim' })).toBeInTheDocument();
+    expect(screen.queryByText('D** In***o Pl*****o por Mim')).not.toBeInTheDocument();
+    expect(screen.getByTestId('coupon-premium-description')).toHaveTextContent('Me deixe surpreender você.');
+    expect(screen.getByText('Grandes Momentos (Premium)')).toBeInTheDocument();
+    expect(screen.getByTestId('coupon-card-header').querySelector('[data-art="calendar-star"]')).not.toBeNull();
+  });
+
+  it('keeps the real name and art of an already-sent Grandes Momentos coupon', async () => {
+    firestoreMocks.getDoc.mockResolvedValue(
+      couponSnapshot({
+        ...premiumCouponData,
+        name: 'Dia Inteiro Planejado por Mim',
+        category: 'Grandes Momentos',
+      }),
+    );
+
+    renderRedeem('/redeem/coupon-1');
+
+    expect(await screen.findByRole('heading', { name: 'Dia Inteiro Planejado por Mim' })).toBeInTheDocument();
+    expect(screen.getByText('Grandes Momentos')).toBeInTheDocument();
+    expect(screen.getByTestId('coupon-card-header').querySelector('[data-art="calendar-star"]')).not.toBeNull();
+  });
+
   it('prefers premium texts stored on the coupon document', async () => {
     firestoreMocks.getDoc.mockResolvedValue(
       couponSnapshot({
