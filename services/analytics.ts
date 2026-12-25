@@ -94,3 +94,23 @@ export function trackStoreCtaClick(params: {
   if (params.utm_campaign !== undefined) eventParams.utm_campaign = params.utm_campaign;
   return logAnalyticsEvent('store_cta_click', eventParams);
 }
+
+export type ReturnCouponDestination = 'baixar';
+
+/** Return-coupon card shown after a successful redeem. Platform only. No coupon id or PII. */
+export function trackReturnCouponViewed(params: { platform: StoreCtaPlatform }): Promise<void> {
+  return logAnalyticsEvent('return_coupon_viewed', {
+    platform: params.platform,
+  });
+}
+
+/** Return-coupon CTA click. Platform and destination only. No coupon id or PII. */
+export function trackReturnCouponClick(params: {
+  platform: StoreCtaPlatform;
+  destination: ReturnCouponDestination;
+}): Promise<void> {
+  return logAnalyticsEvent('return_coupon_click', {
+    platform: params.platform,
+    destination: params.destination,
+  });
+}
