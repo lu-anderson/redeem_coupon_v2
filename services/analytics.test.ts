@@ -196,4 +196,58 @@ describe('analytics', () => {
       }),
     ).resolves.toBeUndefined();
   });
+
+  it('logs return_coupon_viewed with platform only', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
+    const { trackReturnCouponViewed } = await loadAnalytics();
+
+    await trackReturnCouponViewed({ platform: 'ios' });
+
+    expect(analyticsSdk.logEvent).toHaveBeenCalledTimes(1);
+    expect(analyticsSdk.logEvent).toHaveBeenCalledWith({ name: 'analytics' }, 'return_coupon_viewed', {
+      platform: 'ios',
+    });
+    expect(analyticsSdk.logEvent.mock.calls[0][2]).not.toHaveProperty('couponId');
+    expect(analyticsSdk.logEvent.mock.calls[0][2]).not.toHaveProperty('userName');
+  });
+
+  it('logs return_coupon_click with platform and destination baixar', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
+    const { trackReturnCouponClick } = await loadAnalytics();
+
+    await trackReturnCouponClick({ platform: 'android', destination: 'baixar' });
+
+    expect(analyticsSdk.logEvent).toHaveBeenCalledTimes(1);
+    expect(analyticsSdk.logEvent).toHaveBeenCalledWith({ name: 'analytics' }, 'return_coupon_click', {
+      platform: 'android',
+      destination: 'baixar',
+    });
+    expect(analyticsSdk.logEvent.mock.calls[0][2]).not.toHaveProperty('couponId');
+    expect(analyticsSdk.logEvent.mock.calls[0][2]).not.toHaveProperty('userName');
+  });
+
+  it('does not log return-coupon events when the measurement id is missing', async () => {
+    const { trackReturnCouponViewed, trackReturnCouponClick } = await loadAnalytics();
+
+    await expect(trackReturnCouponViewed({ platform: 'desktop' })).resolves.toBeUndefined();
+    await expect(
+      trackReturnCouponClick({ platform: 'desktop', destination: 'baixar' }),
+    ).resolves.toBeUndefined();
+    expect(analyticsSdk.isSupported).not.toHaveBeenCalled();
+    expect(analyticsSdk.getAnalytics).not.toHaveBeenCalled();
+    expect(analyticsSdk.logEvent).not.toHaveBeenCalled();
+  });
+
+  it('does not reject when return-coupon logging fails', async () => {
+    vi.stubEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-TEST');
+    analyticsSdk.logEvent.mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { trackReturnCouponViewed, trackReturnCouponClick } = await loadAnalytics();
+
+    await expect(trackReturnCouponViewed({ platform: 'ios' })).resolves.toBeUndefined();
+    await expect(
+      trackReturnCouponClick({ platform: 'ios', destination: 'baixar' }),
+    ).resolves.toBeUndefined();
+  });
 });

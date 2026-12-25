@@ -5,16 +5,25 @@ import { assertFirebaseConfigured } from '../services/firebase';
 import { Coupon } from '../types';
 import CouponCard from '../components/CouponCard';
 import confetti from 'canvas-confetti';
-import { CircleAlert, Check, Download, Gift, LoaderCircle, RotateCw, TicketX, User } from 'lucide-react';
+import { CircleAlert, Check, Gift, Heart, LoaderCircle, RotateCw, TicketX, User } from 'lucide-react';
 import BrandHeader from '../components/BrandHeader';
 import CouponArt, { artKeyFor } from '../components/CouponArt';
 import RarityTag from '../components/RarityTag';
 import { ObservationsBox } from '../components/CouponCard';
-import { appStoreCampaignUrl, detectStorePlatform, redeemPlayStoreUrl, type StorePlatform } from '../utils/storeLinks';
+import { detectStorePlatform, type StorePlatform } from '../utils/storeLinks';
 import { isPremiumCoupon } from '../utils/couponPremium';
 import { COUPON_FETCH_TIMEOUT_MS, withTimeout } from '../utils/withTimeout';
 import { resolveCouponTexts, resolveCouponVisuals } from '../utils/couponDisplay';
-import { trackCouponOpened, trackCouponRedeemed, trackStoreCtaClick, type CouponOpenedStatus } from '../services/analytics';
+import {
+  trackCouponOpened,
+  trackCouponRedeemed,
+  trackReturnCouponClick,
+  trackReturnCouponViewed,
+  type CouponOpenedStatus,
+} from '../services/analytics';
+
+/** Same-tab destination for the post-redeem return-coupon CTA. */
+const RETURN_COUPON_HREF = '/baixar?utm_source=redeem_page&utm_medium=web_return_coupon';
 
 function isFirebaseConfigError(error: unknown): boolean {
   return error instanceof Error && error.name === 'FirebaseConfigError';
@@ -239,7 +248,7 @@ const RedeemPage: React.FC = () => {
               </div>
             )}
 
-            <SuccessStoreCta platform={storePlatform} />
+            <ReturnCouponCard platform={storePlatform} />
 
             <button
               type="button"
@@ -334,40 +343,41 @@ const RedeemPage: React.FC = () => {
 const PRIMARY_BUTTON =
   'w-full h-[54px] rounded-2xl bg-primary text-primary-on font-bold text-base shadow-button flex items-center justify-center gap-2.5 transition-all hover:bg-primary-pressed active:scale-[.98] active:bg-primary-pressed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30';
 
-function openRedeemStore(platform: StorePlatform) {
-  window.open(appStoreCampaignUrl('web_redeem'), '_blank', 'noopener');
-  void trackStoreCtaClick({ placement: 'redeem_success', platform });
-}
-
-function openRedeemPlayStore(platform: StorePlatform) {
-  window.open(redeemPlayStoreUrl(), '_blank', 'noopener');
-  void trackStoreCtaClick({ placement: 'redeem_success', platform });
-}
-
 /**
- * Post-redeem store CTA. Android users see the Google Play button. iOS users see
- * the App Store button. Desktop users see both store buttons.
+ * Post-redeem return-coupon card. Shown on every platform. The CTA is a same-tab
+ * link to `/baixar` with redeem-page attribution.
  */
-const SuccessStoreCta: React.FC<{ platform: StorePlatform }> = ({ platform }) => (
-  <div className="w-full bg-white border border-line rounded-[20px] p-4 flex flex-col gap-3">
-    <p className="text-sm font-semibold text-ink">
-      Gostou da surpresa?<br />
-      Crie também momentos inesquecíveis para quem você ama!
-    </p>
-    {platform !== 'android' && (
-      <button type="button" onClick={() => openRedeemStore(platform)} className={PRIMARY_BUTTON}>
-        <Download className="w-5 h-5" aria-hidden="true" />
-        {platform === 'ios' ? 'Baixar o App' : 'Baixar na App Store'}
-      </button>
-    )}
-    {platform !== 'ios' && (
-      <button type="button" onClick={() => openRedeemPlayStore(platform)} className={PRIMARY_BUTTON}>
-        <Download className="w-5 h-5" aria-hidden="true" />
-        Baixar no Google Play
-      </button>
-    )}
-  </div>
-);
+const ReturnCouponCard: React.FC<{ platform: StorePlatform }> = ({ platform }) => {
+  const viewed = useRef(false);
+
+  useEffect(() => {
+    if (viewed.current) return;
+    viewed.current = true;
+    void trackReturnCouponViewed({ platform });
+  }, [platform]);
+
+  return (
+    <div className="w-full bg-lilac rounded-[20px] p-4 flex flex-col gap-3">
+      <div className="flex items-center justify-center gap-2">
+        <Gift className="w-5 h-5 text-primary flex-none" strokeWidth={1.75} aria-hidden="true" />
+        <h2 className="text-sm font-extrabold text-ink">Crie um vale de volta</h2>
+      </div>
+      <p className="text-sm leading-5 text-ink-soft">
+        Retribua o carinho: escolha um gesto e surpreenda quem enviou este cupom para você.
+      </p>
+      <a
+        href={RETURN_COUPON_HREF}
+        className={`${PRIMARY_BUTTON} no-underline`}
+        onClick={() => {
+          void trackReturnCouponClick({ platform, destination: 'baixar' });
+        }}
+      >
+        <Heart className="w-5 h-5" aria-hidden="true" />
+        Crie um vale de volta
+      </a>
+    </div>
+  );
+};
 
 /** Brand header plus the page background (gradient on desktop, as in G17D). */
 const PageShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
