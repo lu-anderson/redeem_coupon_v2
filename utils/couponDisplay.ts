@@ -13,6 +13,17 @@ const LEGACY_CATEGORY_COLORS: Record<string, string> = {
 
 const DEFAULT_COLOR = '#F3F4F6';
 
+/** Previous Grandes Momentos category names, so already-sent coupons still match the catalog. */
+const CATEGORY_ALIASES: Record<string, string> = {
+  'Grandes Momentos': 'Grandes Momentos (Premium)',
+  'Experiências Premium': 'Grandes Momentos (Premium)',
+};
+
+/** Previous photo coupon name, so already-sent coupons still match the template. */
+const TEMPLATE_NAME_ALIASES: Record<string, string> = {
+  'Sessão de Fotos do Casal': 'Dia de Fotos Juntos',
+};
+
 function nonEmptyString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
@@ -77,19 +88,29 @@ export function resolveCouponVisuals(
     'name' | 'category' | 'color' | 'icon' | 'rarity' | 'observations' | 'expirationDate'
   >,
 ): CouponVisuals {
+  const aliasedName = TEMPLATE_NAME_ALIASES[coupon.name];
   const template = couponCategories
     .flatMap((category) =>
       category.cupons.map((item) => ({
         name: item.nome,
+        premiumName: item.premiumName,
         rarity: item.raridade,
         icon: item.icone,
         categoryColor: category.cor,
         categoryIcon: category.icone,
       })),
     )
-    .find((item) => item.name === coupon.name);
+    .find(
+      (item) =>
+        item.name === coupon.name ||
+        item.premiumName === coupon.name ||
+        (aliasedName !== undefined && item.premiumName === aliasedName),
+    );
 
-  const categoryMatch = couponCategories.find((category) => category.nome === coupon.category);
+  const catalogCategory = CATEGORY_ALIASES[String(coupon.category)] ?? coupon.category;
+  const categoryMatch = couponCategories.find(
+    (category) => category.nome === coupon.category || category.nome === catalogCategory,
+  );
   const legacyColor = LEGACY_CATEGORY_COLORS[String(coupon.category)] ?? DEFAULT_COLOR;
 
   const color =
@@ -121,17 +142,19 @@ export function availableQuantity(quantity: unknown): number {
 }
 
 export interface CouponTexts {
-  /** Name to show; the unmasked premium name for Picante (18+) coupons. */
+  /** Name to show; the unmasked premium name for Picante (18+) and Grandes Momentos coupons. */
   name: string;
-  /** Premium description, only for Picante (18+) coupons. */
+  /** Premium description, only for Picante (18+) and Grandes Momentos coupons. */
   description?: string;
 }
 
 /**
- * Picante (18+) coupons store the masked template name ("Pedido ********
- * Específico"). The redeem page shows `premiumName`/`premiumDescription`:
- * the coupon document's own fields first, then the bundled seed keyed by the
- * stored name. Other coupons show their stored name.
+ * Picante (18+) and Grandes Momentos coupons store the masked template name
+ * ("Pedido ******** Específico", "D** In***o Pl*****o por Mim"). The redeem
+ * page shows `premiumName`/`premiumDescription`: the coupon document's own
+ * fields first, then the bundled seed keyed by the stored name. Already-sent
+ * coupons may still store the old real name, which is shown as-is. Other
+ * coupons show their stored name.
  */
 export function resolveCouponTexts(coupon: Pick<Coupon, 'name' | 'premiumName' | 'premiumDescription'>): CouponTexts {
   const seed = PREMIUM_TEXTS[coupon.name];

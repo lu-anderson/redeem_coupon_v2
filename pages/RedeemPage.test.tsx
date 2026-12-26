@@ -9,6 +9,8 @@ const analyticsMocks = vi.hoisted(() => ({
   trackCouponOpened: vi.fn(() => Promise.resolve()),
   trackCouponRedeemed: vi.fn((_params: { category: string; is_premium: boolean }) => Promise.resolve()),
   trackStoreCtaClick: vi.fn(() => Promise.resolve()),
+  trackReturnCouponViewed: vi.fn((_params: { platform: string }) => Promise.resolve()),
+  trackReturnCouponClick: vi.fn((_params: { platform: string; destination: string }) => Promise.resolve()),
   trackPageView: vi.fn(() => Promise.resolve()),
 }));
 
@@ -123,6 +125,8 @@ describe('RedeemPage', () => {
     analyticsMocks.trackCouponOpened.mockClear();
     analyticsMocks.trackCouponRedeemed.mockClear();
     analyticsMocks.trackStoreCtaClick.mockClear();
+    analyticsMocks.trackReturnCouponViewed.mockClear();
+    analyticsMocks.trackReturnCouponClick.mockClear();
     vi.stubEnv('VITE_APPLE_PROVIDER_TOKEN', '');
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -230,6 +234,40 @@ describe('RedeemPage', () => {
       'Hoje você pode pedir uma fantasia ou atitude especial, dentro do que a gente combinou.',
     );
     expect(screen.getByTestId('coupon-card-header').querySelector('[data-art="mask"]')).not.toBeNull();
+  });
+
+  it('shows the premium name and description for a masked Grandes Momentos coupon', async () => {
+    firestoreMocks.getDoc.mockResolvedValue(
+      couponSnapshot({
+        ...premiumCouponData,
+        name: 'D** In***o Pl*****o por Mim',
+        category: 'Grandes Momentos (Premium)',
+      }),
+    );
+
+    renderRedeem('/redeem/coupon-1');
+
+    expect(await screen.findByRole('heading', { name: 'Dia Inteiro Planejado por Mim' })).toBeInTheDocument();
+    expect(screen.queryByText('D** In***o Pl*****o por Mim')).not.toBeInTheDocument();
+    expect(screen.getByTestId('coupon-premium-description')).toHaveTextContent('Me deixe surpreender você.');
+    expect(screen.getByText('Grandes Momentos (Premium)')).toBeInTheDocument();
+    expect(screen.getByTestId('coupon-card-header').querySelector('[data-art="calendar-star"]')).not.toBeNull();
+  });
+
+  it('keeps the real name and art of an already-sent Grandes Momentos coupon', async () => {
+    firestoreMocks.getDoc.mockResolvedValue(
+      couponSnapshot({
+        ...premiumCouponData,
+        name: 'Dia Inteiro Planejado por Mim',
+        category: 'Grandes Momentos',
+      }),
+    );
+
+    renderRedeem('/redeem/coupon-1');
+
+    expect(await screen.findByRole('heading', { name: 'Dia Inteiro Planejado por Mim' })).toBeInTheDocument();
+    expect(screen.getByText('Grandes Momentos')).toBeInTheDocument();
+    expect(screen.getByTestId('coupon-card-header').querySelector('[data-art="calendar-star"]')).not.toBeNull();
   });
 
   it('prefers premium texts stored on the coupon document', async () => {
@@ -373,7 +411,33 @@ describe('RedeemPage', () => {
     expect(await screen.findByRole('heading', { name: 'Resgatado!' })).toBeInTheDocument();
   }
 
-  it('logs a premium redemption and opens the iOS campaign listing', async () => {
+  const RETURN_COUPON_HREF = '/baixar?utm_source=redeem_page&utm_medium=web_return_coupon';
+
+  function expectReturnCouponCard(platform: 'ios' | 'android' | 'desktop') {
+    expect(screen.getByRole('heading', { name: 'Crie um vale de volta' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Retribua o carinho: escolha um gesto e surpreenda quem enviou este cupom para você.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Gostou da surpresa\?/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Baixar o App' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Baixar na App Store' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Baixar no Google Play' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fechar Janela' })).toBeInTheDocument();
+
+    const link = screen.getByRole('link', { name: 'Crie um vale de volta' });
+    expect(link).toHaveAttribute('href', RETURN_COUPON_HREF);
+    expect(link).not.toHaveAttribute('target', '_blank');
+
+    expect(analyticsMocks.trackReturnCouponViewed).toHaveBeenCalledTimes(1);
+    expect(analyticsMocks.trackReturnCouponViewed).toHaveBeenCalledWith({ platform });
+    const viewedSerialized = JSON.stringify(analyticsMocks.trackReturnCouponViewed.mock.calls);
+    expect(viewedSerialized).not.toContain('coupon-1');
+    expect(viewedSerialized).not.toContain('Ana');
+    expect(viewedSerialized).not.toContain('Noite surpresa');
+    expect(analyticsMocks.trackStoreCtaClick).not.toHaveBeenCalled();
+  }
+
+  it('logs a premium redemption and shows the return-coupon card on iOS', async () => {
     mockNavigator(IPHONE_UA);
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
@@ -381,7 +445,7 @@ describe('RedeemPage', () => {
 
     expect(screen.getByText('Fantasia à sua escolha')).toBeInTheDocument();
     expect(screen.getByText('Só hoje')).toBeInTheDocument();
-    expect(screen.getByText(/Gostou da surpresa\?/)).toBeInTheDocument();
+    expectReturnCouponCard('ios');
 
     expect(analyticsMocks.trackCouponRedeemed).toHaveBeenCalledTimes(1);
     const payload = analyticsMocks.trackCouponRedeemed.mock.calls[0][0];
@@ -389,74 +453,66 @@ describe('RedeemPage', () => {
     expect(payload).not.toHaveProperty('userName');
     expect(JSON.stringify(analyticsMocks.trackCouponRedeemed.mock.calls)).not.toContain('Ana');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Baixar o App' }));
-    expect(openSpy).toHaveBeenCalledTimes(1);
-    const url = String(openSpy.mock.calls[0][0]);
-    expect(openSpy).toHaveBeenCalledWith(url, '_blank', 'noopener');
-    expect(new URL(url).search).toBe('?pt=128372888&ct=web_redeem&mt=8');
-    expect(url).toContain('https://apps.apple.com/app/apple-store/id6756904115');
-    expect(url).not.toContain('play.google.com');
-    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
-      placement: 'redeem_success',
+    fireEvent.click(screen.getByRole('link', { name: 'Crie um vale de volta' }));
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(analyticsMocks.trackReturnCouponClick).toHaveBeenCalledTimes(1);
+    expect(analyticsMocks.trackReturnCouponClick).toHaveBeenCalledWith({
       platform: 'ios',
+      destination: 'baixar',
     });
+    const clickSerialized = JSON.stringify(analyticsMocks.trackReturnCouponClick.mock.calls);
+    expect(clickSerialized).not.toContain('coupon-1');
+    expect(clickSerialized).not.toContain('Ana');
   });
 
-  it('opens the redeem Google Play link and logs the click on Android', async () => {
+  it('shows the return-coupon card and logs the click on Android', async () => {
     mockNavigator(ANDROID_UA);
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
     await redeemPremiumCoupon();
 
-    expect(screen.queryByText(/em breve/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Baixar na App Store' })).not.toBeInTheDocument();
+    expectReturnCouponCard('android');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Baixar no Google Play' }));
-
-    expect(openSpy).toHaveBeenCalledTimes(1);
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_redeem',
-      '_blank',
-      'noopener',
-    );
-    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
-      placement: 'redeem_success',
+    fireEvent.click(screen.getByRole('link', { name: 'Crie um vale de volta' }));
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(analyticsMocks.trackReturnCouponClick).toHaveBeenCalledWith({
       platform: 'android',
+      destination: 'baixar',
     });
   });
 
-  it('shows both store buttons on desktop and opens the redeem Google Play link', async () => {
+  it('shows the return-coupon card and logs the click on desktop', async () => {
     mockNavigator(DESKTOP_UA);
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
 
     await redeemPremiumCoupon();
 
-    expect(screen.queryByText(/em breve/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Baixar no Google Play' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Baixar na App Store' }));
+    expectReturnCouponCard('desktop');
 
-    expect(openSpy).toHaveBeenCalledTimes(1);
-    const url = String(openSpy.mock.calls[0][0]);
-    expect(openSpy).toHaveBeenCalledWith(url, '_blank', 'noopener');
-    expect(new URL(url).search).toBe('?pt=128372888&ct=web_redeem&mt=8');
-    expect(url).toContain('https://apps.apple.com/app/apple-store/id6756904115');
-    expect(url).not.toContain('play.google.com');
-    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenCalledWith({
-      placement: 'redeem_success',
+    fireEvent.click(screen.getByRole('link', { name: 'Crie um vale de volta' }));
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(analyticsMocks.trackReturnCouponClick).toHaveBeenCalledWith({
       platform: 'desktop',
+      destination: 'baixar',
     });
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Baixar no Google Play' }));
+  it('does not fire return_coupon_viewed before the success state', async () => {
+    firestoreMocks.getDoc.mockResolvedValue(couponSnapshot());
 
-    expect(openSpy).toHaveBeenCalledTimes(2);
-    expect(openSpy).toHaveBeenLastCalledWith(
-      'https://play.google.com/store/apps/details?id=com.luanderson_eng_software.affetto&referrer=utm_source%3Daffetto_web%26utm_medium%3Dweb_redeem',
-      '_blank',
-      'noopener',
-    );
-    expect(analyticsMocks.trackStoreCtaClick).toHaveBeenLastCalledWith({
-      placement: 'redeem_success',
-      platform: 'desktop',
-    });
+    renderRedeem('/redeem/coupon-1');
+
+    expect(await screen.findByRole('heading', { name: 'Resgatar Cupom' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Crie um vale de volta' })).not.toBeInTheDocument();
+    expect(analyticsMocks.trackReturnCouponViewed).not.toHaveBeenCalled();
+  });
+
+  it('fires return_coupon_viewed once when the success card is shown', async () => {
+    mockNavigator(DESKTOP_UA);
+    await redeemPremiumCoupon();
+
+    expect(screen.getByRole('heading', { name: 'Crie um vale de volta' })).toBeInTheDocument();
+    expect(analyticsMocks.trackReturnCouponViewed).toHaveBeenCalledTimes(1);
+    expect(analyticsMocks.trackReturnCouponViewed).toHaveBeenCalledWith({ platform: 'desktop' });
   });
 });
